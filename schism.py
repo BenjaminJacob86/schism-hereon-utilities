@@ -963,7 +963,10 @@ class schism_setup(object):
 
 	  
   # plot functions - using cartopy
-  def plotAtnodesGeo(s,values,cmap=plt.cm.jet,mask=None,proj='utm',offset=0.1,stock_image=False,extend='both',region_limit=None,drycolor='grey',ax=None,add_land=True,add_boarders=True,add_rivers=True,add_lakes=True,landcolor='default'):
+  #def plotAtnodesGeo(s,values,cmap=plt.cm.jet,mask=None,proj='utm',offset=0.1,stock_image=False,background='naturalearth',extend='both',region_limit=None,drycolor='grey',ax=None,add_land=True,add_boarders=True,add_rivers=True,add_lakes=True,landcolor='default'):
+
+  def plotAtnodesGeo(s, values, cmap=plt.cm.jet, mask=None, proj='utm', offset=0.1,stock_image=False, extend='both', region_limit=None,drycolor='grey', ax=None, add_land=True, add_boarders=True,add_rivers=True, add_lakes=True, landcolor='default', background='naturalearth', tile_zoom=8):
+
      """	
      visualisation routine plotting data at nodes (quads are splitted) and use cartopy map to draw a map
      valid projections are merc:=mercator and stere:=stereographic      plotAtnodesGeo(s,values,cmap=plt.cm.jet,mask=None,proj='merc',offset=0.1,stock_image=False,extend='both',region_limit=(lonmin,lonmax,latmin,latmax) or None,drycolor='grey',ax= geoaxis handle for subbplots with cartopy,add_boarders=False,add_rivers=False,add_rlakes=False):
@@ -1026,17 +1029,106 @@ class schism_setup(object):
      if add_rivers:		
          ax.add_feature(cfeature.RIVERS)		  
 	  
-     if (proj!='merc') & stock_image:
+     #if (proj!='merc') & stock_image:
          #ax.stock_img()
-         import cartopy.io.img_tiles as cimgt
+     #    import cartopy.io.img_tiles as cimgt
          
-         class OpenTopoMap(cimgt.GoogleTiles):
-             def _image_url(s, tile):
+     #    class OpenTopoMap(cimgt.GoogleTiles):
+     #        def _image_url(s, tile):
+     #            x, y, z = tile
+     #            return f"https://tile.opentopomap.org/{z}/{x}/{y}.png"
+     #    tiler = OpenTopoMap()
+     #    #ax.add_image(tiler, 8, zorder=0)  change zool level due to crash
+     #    ax.add_image(tiler, 4, zorder=0)
+
+#################################
+
+# -------------------------------------------------------
+# Background options
+# -------------------------------------------------------
+
+# Maintain compatibility with old calls using stock_image=True
+     if stock_image and background == 'naturalearth':
+         background = 'opentopomap'
+     
+     background = background.lower()
+     
+     if background == 'osm':
+         import cartopy.io.img_tiles as cimgt
+     
+         class OSM(cimgt.GoogleTiles):
+             def _image_url(self, tile):
                  x, y, z = tile
-                 return f"https://tile.opentopomap.org/{z}/{x}/{y}.png"
+                 return f'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+     
+             def get_image(self, tile):
+                 img, extent, origin = super().get_image(tile)
+                 return img, extent, origin
+     
+         tiler = OSM()
+     
+         # Tiles are placed underneath the SCHISM data
+         ax.add_image(tiler, tile_zoom, zorder=0)
+     
+     elif background == 'opentopomap':
+         import cartopy.io.img_tiles as cimgt
+     
+         class OpenTopoMap(cimgt.GoogleTiles):
+             def _image_url(self, tile):
+                 x, y, z = tile
+                 return f'https://tile.opentopomap.org/{z}/{x}/{y}.png'
+     
          tiler = OpenTopoMap()
-         #ax.add_image(tiler, 8, zorder=0)  change zool level due to crash
-         ax.add_image(tiler, 4, zorder=0)
+         ax.add_image(tiler, tile_zoom, zorder=0)
+     
+     elif background == 'naturalearth':
+         # Your original vector-style background
+         if add_land:
+             ax.add_feature(land_10m, zorder=0)
+     
+         if add_boarders:
+             ax.add_feature(cfeature.BORDERS, linestyle=':', zorder=1)
+     
+         if add_lakes:
+             ax.add_feature(cfeature.LAKES, alpha=0.5, zorder=1)
+     
+         if add_rivers:
+             ax.add_feature(cfeature.RIVERS, zorder=1)
+     
+     elif background == 'none':
+         pass
+     
+     else:
+         raise ValueError(
+             "background must be 'naturalearth', 'osm', "
+             "'opentopomap', or 'none'"
+         )
+     
+     if background == 'osm':
+         ax.text(
+             0.01, 0.01,
+             '© OpenStreetMap contributors',
+             transform=ax.transAxes,
+             fontsize=8,
+             color='black',
+             bbox=dict(facecolor='white', alpha=0.7, edgecolor='none'),
+             zorder=20
+         )     
+#
+
+     elif background == 'opentopomap':
+         ax.text(
+             0.01, 0.01,
+             '© OpenTopoMap contributors',
+             transform=ax.transAxes,
+             fontsize=8,
+             color='black',
+             bbox=dict(facecolor='white', alpha=0.7, edgecolor='none'),
+             zorder=20
+         )
+   
+###############################
+
 
 
      if len(values)==s.nnodes: #test ax instead plt here 	
