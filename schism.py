@@ -963,160 +963,138 @@ class schism_setup(object):
 
 	  
   # plot functions - using cartopy
-  def plotAtnodesGeo(self,values,cmap=plt.cm.jet,mask=None,proj='utm',offset=0.1,stock_image=False,extend='both',region_limit=None,drycolor='grey',ax=None,add_land=True,add_boarders=True,add_rivers=True,add_lakes=True,landcolor='default'):
-      """	
-      visualisation routine plotting data at nodes (quads are splitted) and use cartopy map to draw a map
-      valid projections are merc:=mercator and stere:=stereographic      plotAtnodesGeo(s,values,cmap=plt.cm.jet,mask=None,proj='merc',offset=0.1,stock_image=False,extend='both',region_limit=(lonmin,lonmax,latmin,latmax) or None,drycolor='grey',ax= geoaxis handle for subbplots with cartopy,add_boarders=False,add_rivers=False,add_rlakes=False):
+  def plotAtnodesGeo(s,values,cmap=plt.cm.jet,mask=None,proj='utm',offset=0.1,stock_image=False,extend='both',region_limit=None,drycolor='grey',ax=None,add_land=True,add_boarders=True,add_rivers=True,add_lakes=True,landcolor='default'):
+     """	
+     visualisation routine plotting data at nodes (quads are splitted) and use cartopy map to draw a map
+     valid projections are merc:=mercator and stere:=stereographic      plotAtnodesGeo(s,values,cmap=plt.cm.jet,mask=None,proj='merc',offset=0.1,stock_image=False,extend='both',region_limit=(lonmin,lonmax,latmin,latmax) or None,drycolor='grey',ax= geoaxis handle for subbplots with cartopy,add_boarders=False,add_rivers=False,add_rlakes=False):
 	  """  
 
-      #cmap=plt.cm.jet # use colormap
-      cmap.set_bad(drycolor,1) # set dry area value
+     #cmap=plt.cm.jet # use colormap
+     cmap.set_bad(drycolor,1) # set dry area value
 	  
-      lon,lat = np.asarray(self.lon),np.asarray(self.lat)
-      from mpl_toolkits.axes_grid1 import make_axes_locatable # allow axis adjustment of colorbar	  
-      # cartopy
-      import cartopy.crs as ccrs
-      import cartopy.feature as cfeature
-      from cartopy.mpl.ticker import LongitudeFormatter, LatitudeFormatter
+     lon,lat = np.asarray(s.lon),np.asarray(s.lat)
+     from mpl_toolkits.axes_grid1 import make_axes_locatable # allow axis adjustment of colorbar	  
+     # cartopy
+     import cartopy.crs as ccrs
+     import cartopy.feature as cfeature
+     from cartopy.mpl.ticker import LongitudeFormatter, LatitudeFormatter
+
+     proj_name=str(proj)
+     if proj == 'merc':
+         proj = ccrs.Mercator()
+     elif proj == 'utm':
+         # Automatically determine center lon/lat
+         clon = np.mean([np.min(s.lon), np.max(s.lon)])
+         # UTM is only defined between 80°S and 84°N
+         if not (-80 <= np.mean(s.lat) <= 84):
+             raise ValueError("UTM is only defined between 80°S and 84°N")
+         utm_zone = int((clon + 180) / 6) + 1
+         hemisphere = 'north' if np.mean(s.lat) >= 0 else 'south'
+         print(f"Using UTM Zone {utm_zone} ({hemisphere} hemisphere)")
+         proj = ccrs.UTM(zone=utm_zone, southern_hemisphere=(hemisphere == 'south'))
+     else:
+         proj = proj  #ccrs.PlateCarree()  # fallback
 
 
-      ### cartopy ########
-      #if proj=='merc':
-      #    proj=ccrs.Mercator()  # define Prijection
-      ## load higher resolutions coastline assets
-      #else:
-      # proj=ccrs.PlateCarree()  # define Prijection
-
-      proj_name=str(proj)
-      if proj == 'merc':
-          proj = ccrs.Mercator()
-      elif proj == 'utm':
-          # Automatically determine center lon/lat
-          clon = np.mean([np.min(self.lon), np.max(self.lon)])
-          # UTM is only defined between 80°S and 84°N
-          if not (-80 <= np.mean(self.lat) <= 84):
-              raise ValueError("UTM is only defined between 80°S and 84°N")
-          utm_zone = int((clon + 180) / 6) + 1
-          hemisphere = 'north' if np.mean(self.lat) >= 0 else 'south'
-          print(f"Using UTM Zone {utm_zone} ({hemisphere} hemisphere)")
-          proj = ccrs.UTM(zone=utm_zone, southern_hemisphere=(hemisphere == 'south'))
-      else:
-          proj = proj  #ccrs.PlateCarree()  # fallback
-
-
-      if landcolor=='default':
-        landcolor=cfeature.COLORS['land']
-        landcolor=landcolor
+     if landcolor=='default':
+       landcolor=cfeature.COLORS['land']
+       landcolor=landcolor
 	  
-      #land_10m = cfeature.NaturalEarthFeature('physical', 'land', '10m',edgecolor='face',facecolor=cfeature.COLORS['land'])
-      land_10m = cfeature.NaturalEarthFeature('physical', 'land', '10m',edgecolor='face',facecolor=landcolor)      
-      ocean_10m = cfeature.NaturalEarthFeature('physical', 'ocean', '10m', edgecolor='face',facecolor=[0,0,1])
+     #land_10m = cfeature.NaturalEarthFeature('physical', 'land', '10m',edgecolor='face',facecolor=cfeature.COLORS['land'])
+     land_10m = cfeature.NaturalEarthFeature('physical', 'land', '10m',edgecolor='face',facecolor=landcolor)      
+     ocean_10m = cfeature.NaturalEarthFeature('physical', 'ocean', '10m', edgecolor='face',facecolor=[0,0,1])
 	  
-      if region_limit==None:
-        zoom_extend=(np.min(self.lon)-offset,np.max(self.lon)+offset, np.min(self.lat)-offset, np.max(self.lat)+offset)
-      else:      
-        zoom_extend=region_limit
-      ### project coordinates of schism class used in internal plot functions to map projection
-      print(zoom_extend)
-      outproj=proj.transform_points(ccrs.Geodetic(),lon,lat)
-      self.projx,self.projy=outproj[:,0],outproj[:,1]
-      ####################
+     if region_limit==None:
+       zoom_extend=(np.min(s.lon)-offset,np.max(s.lon)+offset, np.min(s.lat)-offset, np.max(s.lat)+offset)
+     else:      
+       zoom_extend=region_limit
+     ### project coordinates of schism class used in internal plot functions to map projection
+     print(zoom_extend)
 
-      # cartopy projection and features
-      if ax == None: # else ax is given for eg sub axe üöots
-          ax = plt.axes(projection=proj)
+     # cartopy projection and features
+     if ax == None: # else ax is given for eg sub axe üöots
+         ax = plt.axes(projection=proj)
 		
 		
-      ax.set_extent(zoom_extend)
-      if add_land:
-          ax.add_feature(land_10m,zorder=-2)
-      if add_boarders:	  
-          ax.add_feature(cfeature.BORDERS, linestyle=':')
-      if add_lakes:
-          ax.add_feature(cfeature.LAKES, alpha=0.5)
-      if add_rivers:		
-          ax.add_feature(cfeature.RIVERS)		  
+     ax.set_extent(zoom_extend, crs=ccrs.PlateCarree())
+     if add_land:
+         ax.add_feature(land_10m,zorder=-2)
+     if add_boarders:	  
+         ax.add_feature(cfeature.BORDERS, linestyle=':')
+     if add_lakes:
+         ax.add_feature(cfeature.LAKES, alpha=0.5)
+     if add_rivers:		
+         ax.add_feature(cfeature.RIVERS)		  
 	  
-      if (proj!='merc') & stock_image:
-          #ax.stock_img()
-          import cartopy.io.img_tiles as cimgt
-          
-          class OpenTopoMap(cimgt.GoogleTiles):
-              def _image_url(self, tile):
-                  x, y, z = tile
-                  return f"https://tile.opentopomap.org/{z}/{x}/{y}.png"
-          tiler = OpenTopoMap()
-          #ax.add_image(tiler, 8, zorder=0)  change zool level due to crash
-          ax.add_image(tiler, 4, zorder=0)
-                    
-      #ph=plt.tripcolor(self.projx,self.projy,self.nvplt,nodevalues,shading='flat',mask=mask,cmap=cmap)
-
-      if len(values)==self.nnodes: #test ax instead plt here 	
-          ph=ax.tripcolor(self.projx,self.projy,self.nvplt,facecolors=np.ma.masked_array(values[self.nvplt[:,:3]].mean(axis=1),mask=mask),shading='flat',cmap=cmap)# shading needs gouraud to allow correct update
-      elif len(values)==len(self.nvplt):
-          ph=ax.tripcolor(self.projx,self.projy,self.nvplt,facecolors=np.ma.masked_array(values,mask=mask),shading='flat',cmap=cmap)# shading needs
-      #ch=plt.colorbar(extend=extend)
-      if proj_name in ['merc', 'platecarree']:  # Only safe projections
-          plt.tight_layout()      
+     if (proj!='merc') & stock_image:
+         #ax.stock_img()
+         import cartopy.io.img_tiles as cimgt
+         
+         class OpenTopoMap(cimgt.GoogleTiles):
+             def _image_url(s, tile):
+                 x, y, z = tile
+                 return f"https://tile.opentopomap.org/{z}/{x}/{y}.png"
+         tiler = OpenTopoMap()
+         #ax.add_image(tiler, 8, zorder=0)  change zool level due to crash
+         ax.add_image(tiler, 4, zorder=0)
 
 
+     if len(values)==s.nnodes: #test ax instead plt here 	
+         ph=ax.tripcolor(lon,lat,s.nvplt,facecolors=np.ma.masked_array(values[s.nvplt[:,:3]].mean(axis=1),mask=mask),shading='flat',cmap=cmap,transform=ccrs.PlateCarree())# shading needs gouraud to allow correct update
+     elif len(values)==len(s.nvplt):
+         ph=ax.tripcolor(lon,lat,s.nvplt,facecolors=np.ma.masked_array(values,mask=mask),shading='flat',cmap=cmap,transform=ccrs.PlateCarree())# shading needs
+
+     if proj_name in ['merc', 'platecarree']:  # Only safe projections
+         plt.tight_layout()      
 	  
-      # scale colorbar to 1 and 99% quantile
-      #from IPython import embed; embed()
-      inan=np.isnan(values)
-      if type(values)==np.ma.masked_array:
-          inan=inan | inan.mask			
+     # scale colorbar to 1 and 99% quantile
+     #from IPython import embed; embed()
+     inan=np.isnan(values)
+     if type(values)==np.ma.masked_array:
+         inan=inan | inan.mask			
 		  #vmin=np.round(np.nanquantile(values[],0.01),1)
 		  #vmax=np.round(np.nanquantile(values,0.99),1)
 	  #else:
-      vmin=np.round(np.nanquantile(values[~inan],0.01),1)
-      vmax=np.round(np.nanquantile(values[~inan],0.99),1)
-      ph.set_clim((vmin,vmax))
-      
-      # Set tick labels
-      #xticks=np.unique(np.round(np.linspace((lon.min()),(lon.max()),8),1))
-      #yticks=np.unique(np.round(np.linspace((lat.min()),(lat.max()),8),1))
-      ax.set_extent(zoom_extend)
-      #longrange=np.max(self.lon)-np.min(self.lon)
-      #latrange=np.max(self.lat)-np.min(self.lat)
-      longrange=zoom_extend[1]-zoom_extend[0]
-      latrange=zoom_extend[3]-zoom_extend[2]      
-      ratio=latrange/longrange
-      refticks=6#8
-      if ratio > 1:
-        nxticks=int(np.floor(refticks*ratio))
-        nyticks=refticks
-      else:
-        nxticks=refticks
-        nyticks=int(np.floor(refticks*ratio))
-      
-      #xticks=np.unique(np.round(np.linspace((lon.min()),(lon.max()),nxticks),1))
-      #yticks=np.unique(np.round(np.linspace((lat.min()),(lat.max()),nyticks),1))
-      xticks=np.unique(np.round(np.linspace((zoom_extend[0]),(zoom_extend[1]),nxticks),1))
-      yticks=np.unique(np.round(np.linspace((zoom_extend[2]),(zoom_extend[3]),nyticks),1))
+     vmin=np.round(np.nanquantile(values[~inan],0.01),1)
+     vmax=np.round(np.nanquantile(values[~inan],0.99),1)
+     ph.set_clim((vmin,vmax))
+     
+     # Set tick labels
+     ax.set_extent(zoom_extend)
+     longrange=zoom_extend[1]-zoom_extend[0]
+     latrange=zoom_extend[3]-zoom_extend[2]      
+     ratio=latrange/longrange
+     refticks=6#8
+     if ratio > 1:
+       nxticks=int(np.floor(refticks*ratio))
+       nyticks=refticks
+     else:
+       nxticks=refticks
+       nyticks=int(np.floor(refticks*ratio))
+     
+     xticks=np.unique(np.round(np.linspace((zoom_extend[0]),(zoom_extend[1]),nxticks),1))
+     yticks=np.unique(np.round(np.linspace((zoom_extend[2]),(zoom_extend[3]),nyticks),1))
 
 
-      gl = ax.gridlines(draw_labels=True, crs=ccrs.PlateCarree())
-      gl.top_labels = True
-      gl.right_labels = False
+     gl = ax.gridlines(draw_labels=True, crs=ccrs.PlateCarree())
+     gl.top_labels = True
+     gl.right_labels = False
 
-#      if isinstance(proj, ccrs.PlateCarree) or proj_name in ['merc', 'platecarree']:
-#          ax.set_xticks(xticks, crs=ccrs.PlateCarree())
-#          ax.set_yticks(yticks, crs=ccrs.PlateCarree())
-#          lon_formatter = LongitudeFormatter(number_format='.1f', degree_symbol='', dateline_direction_label=True)
-#          lat_formatter = LatitudeFormatter(number_format='.1f', degree_symbol='')
-#          ax.xaxis.set_major_formatter(lon_formatter)
-#          ax.yaxis.set_major_formatter(lat_formatter)
-#
+     if isinstance(proj, ccrs.PlateCarree) or proj_name in ['merc', 'platecarree']:
+       ax.set_xticks(xticks, crs=ccrs.PlateCarree())
+       ax.set_yticks(yticks, crs=ccrs.PlateCarree())
+       lon_formatter = LongitudeFormatter(number_format='.1f', degree_symbol='', dateline_direction_label=True)
+       lat_formatter = LatitudeFormatter(number_format='.1f', degree_symbol='')
+       ax.xaxis.set_major_formatter(lon_formatter)
+       ax.yaxis.set_major_formatter(lat_formatter)
 
-
-      
-      # adjust height of colorbar to fit plot axes
-      divider = make_axes_locatable(ax)
-      cax = divider.append_axes("right", size="5%", pad=0.05, axes_class=plt.Axes)
-      ch=plt.colorbar(ph,cax=cax,extend=extend)
-      
-      return ph,ch,ax
+     
+     # adjust height of colorbar to fit plot axes
+     divider = make_axes_locatable(ax)
+     cax = divider.append_axes("right", size="5%", pad=0.05, axes_class=plt.Axes)
+     ch=plt.colorbar(ph,cax=cax,extend=extend)
+     
+     return ph,ch,ax
       
       
       
